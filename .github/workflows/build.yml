@@ -62,10 +62,10 @@ jobs:
           gomobile bind -v -ldflags="-checklinkname=0" -target=android -androidapi=24 -o ../app/libs/golibs-full.aar snowflake-mobile/snowflake soar-mobile/soar vaydns-mobile/vaydns
           cd ..
 
-          # Créer les stubs Java pour mobile.Mobile et mobile.DnsttClient (remplace dnstt-mobile privé)
+          # Créer les stubs Java complets pour mobile.Mobile et mobile.DnsttClient
           mkdir -p app/src/main/java/mobile
-          printf 'package mobile;\npublic class DnsttClient {\n  public void start() throws Exception {}\n  public void stop() {}\n  public boolean isRunning() { return false; }\n  public void setResolverMode(String m) {}\n  public void setRRSpreadCount(long n) {}\n}\n' > app/src/main/java/mobile/DnsttClient.java
-          printf 'package mobile;\npublic abstract class Mobile {\n  public static DnsttClient newClient(String domain, String pubkey, String listen, String addr, String mode, long rr, String utls) throws Exception { return new DnsttClient(); }\n}\n' > app/src/main/java/mobile/Mobile.java
+          printf 'package mobile;\npublic class DnsttClient {\n  public void start() throws Exception {}\n  public void stop() {}\n  public boolean isRunning() { return false; }\n  public void setResolverMode(String m) {}\n  public void setRRSpreadCount(long n) {}\n  public void setAuthoritativeMode(boolean b) {}\n  public void setMaxPayload(long n) {}\n  public void setNoirMode(boolean b) {}\n  public void setDeviceManufacturer(String s) {}\n  public void setStealthMode(boolean b) {}\n  public void setSOCKS5Proxy(String s) {}\n}\n' > app/src/main/java/mobile/DnsttClient.java
+          printf 'package mobile;\npublic abstract class Mobile {\n  public static DnsttClient newClient(String domain, String pubkey, String listen, String addr) throws Exception { return new DnsttClient(); }\n  public static DnsttClient newClient(String domain, String pubkey, String listen, String addr, String mode, long rr, String utls) throws Exception { return new DnsttClient(); }\n}\n' > app/src/main/java/mobile/Mobile.java
 
       - name: Setup OpenSSL
         run: ./gradlew setupOpenSsl
@@ -78,4 +78,5 @@ jobs:
         with:
           name: SlipNet-VayDNS-APK
           path: app/build/outputs/apk/full/debug/*.apk
+
 
