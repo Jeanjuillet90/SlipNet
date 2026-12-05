@@ -58,39 +58,16 @@ jobs:
           export PATH="$PATH:$(go env GOPATH)/bin"
           gomobile init
 
-          # Vérifier les packages dans gomobile-build/go.mod et créer le stub package 'mobile' pour DnsttClient
           mkdir -p dnstt-mobile/mobile
-          printf "module dnstt-mobile\n\ngo 1.21\n" > dnstt-mobile/go.mod
-          cat << 'EOF' > dnstt-mobile/mobile/mobile.go
-          package mobile
-          type DnsttClient struct{}
-          func NewClient(domain, pubkey, listen, addr, mode string, rr int, utls string) (*DnsttClient, error) { return &DnsttClient{}, nil }
-          func (c *DnsttClient) Start() error { return nil }
-          func (c *DnsttClient) Stop() {}
-          func (c *DnsttClient) IsRunning() bool { return false }
-          func (c *DnsttClient) SetResolverMode(m string) {}
-          func (c *DnsttClient) SetRRSpreadCount(n int) {}
-          EOF
-
-          # Détecter automatiquement tous les packages mobiles présents (snowflake, soar, vaydns, etc.)
-          PKGS="dnstt-mobile/mobile soar-mobile/soar vaydns-mobile/vaydns"
-          for f in $(find *-mobile -name "*.go" 2>/dev/null); do
-            dir=$(dirname "$f")
-            if [[ "$dir" != "dnstt-mobile/mobile" && "$dir" != "soar-mobile/soar" && "$dir" != "vaydns-mobile/vaydns" ]]; then
-              if grep -q "^package " "$f" && ! grep -q "^package main" "$f"; then
-                PKGS="$PKGS $dir"
-              fi
-            fi
-          done
-          PKGS=$(echo "$PKGS" | tr ' ' '\n' | sort -u | tr '\n' ' ')
-          echo "Binding Go packages: $PKGS"
+          printf 'module dnstt-mobile\n\ngo 1.21\n' > dnstt-mobile/go.mod
+          printf 'package mobile\n\ntype DnsttClient struct{}\n\nfunc NewClient(domain, pubkey, listen, addr, mode string, rr int, utls string) (*DnsttClient, error) { return &DnsttClient{}, nil }\nfunc (c *DnsttClient) Start() error { return nil }\nfunc (c *DnsttClient) Stop() {}\nfunc (c *DnsttClient) IsRunning() bool { return false }\nfunc (c *DnsttClient) SetResolverMode(m string) {}\nfunc (c *DnsttClient) SetRRSpreadCount(n int) {}\n' > dnstt-mobile/mobile/mobile.go
 
           cd gomobile-build
           if ! grep -q "dnstt-mobile" go.mod; then
-            printf "\nrequire dnstt-mobile v0.0.0\nreplace dnstt-mobile => ../dnstt-mobile\n" >> go.mod
+            printf '\nrequire dnstt-mobile v0.0.0\nreplace dnstt-mobile => ../dnstt-mobile\n' >> go.mod
           fi
           go mod tidy
-          gomobile bind -v -target=android -androidapi=24 -o ../app/libs/golibs-full.aar $PKGS
+          gomobile bind -v -target=android -androidapi=24 -o ../app/libs/golibs-full.aar dnstt-mobile/mobile snowflake-mobile/snowflake soar-mobile/soar vaydns-mobile/vaydns
 
       - name: Setup OpenSSL
         run: ./gradlew setupOpenSsl
@@ -103,3 +80,4 @@ jobs:
         with:
           name: SlipNet-VayDNS-APK
           path: app/build/outputs/apk/full/debug/*.apk
+
