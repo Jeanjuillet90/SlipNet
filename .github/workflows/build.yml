@@ -58,16 +58,8 @@ jobs:
           export PATH="$PATH:$(go env GOPATH)/bin"
           gomobile init
 
-          mkdir -p dnstt-mobile/dnstt
-          printf "module dnstt-mobile\n\ngo 1.21\n" > dnstt-mobile/go.mod
-          printf "package dnstt\n\ntype DnsttClient struct{}\n\nfunc NewClient(domain, pubkey, listen, addr, mode string, rr int, utls string) (*DnsttClient, error) { return &DnsttClient{}, nil }\nfunc (c *DnsttClient) Start() error { return nil }\nfunc (c *DnsttClient) Stop() {}\nfunc (c *DnsttClient) IsRunning() bool { return false }\nfunc (c *DnsttClient) SetResolverMode(m string) {}\nfunc (c *DnsttClient) SetRRSpreadCount(n int) {}\n" > dnstt-mobile/dnstt/dnstt.go
-
           cd gomobile-build
-          if ! grep -q "dnstt-mobile" go.mod; then
-            printf "\nrequire dnstt-mobile v0.0.0\nreplace dnstt-mobile => ../dnstt-mobile\n" >> go.mod
-          fi
-          go mod tidy
-          gomobile bind -v -target=android -androidapi=24 -o ../app/libs/golibs-full.aar dnstt-mobile/dnstt soar-mobile/soar vaydns-mobile/vaydns
+          gomobile bind -v -target=android -androidapi=24 -o ../app/libs/golibs-full.aar soar-mobile/soar vaydns-mobile/vaydns
 
       - name: Setup OpenSSL
         run: ./gradlew setupOpenSsl
