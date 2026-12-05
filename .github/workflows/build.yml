@@ -57,12 +57,21 @@ jobs:
           go install golang.org/x/mobile/cmd/gobind@latest
           export PATH="$PATH:$(go env GOPATH)/bin"
           gomobile init
-          
-          # Stub minimal pour dnstt-mobile (sous-module privé) si absent
+
+          echo "=== Contenu de gomobile-build ==="
+          ls -la gomobile-build/
+          cat gomobile-build/go.mod || true
+          cat gomobile-build/*.go || true
+
+          # Vérifier le nom du module dnstt attendu par gomobile-build/go.mod
+          DNSTT_MOD=$(grep -E "dnstt" gomobile-build/go.mod | awk '{print $1}' | head -n 1)
+          [ -z "$DNSTT_MOD" ] && DNSTT_MOD="dnstt"
+          echo "Detected DNSTT module: $DNSTT_MOD"
+
           if [ ! -f "dnstt-mobile/go.mod" ]; then
             mkdir -p dnstt-mobile
-            cat << 'EOF' > dnstt-mobile/go.mod
-          module dnstt
+            cat << EOF > dnstt-mobile/go.mod
+          module $DNSTT_MOD
           go 1.21
           EOF
             cat << 'EOF' > dnstt-mobile/dnstt.go
@@ -77,14 +86,14 @@ jobs:
           EOF
           fi
 
-          # Compiler golibs-full.aar via gomobile-build
-          ls -la gomobile-build/
-          if [ -f "gomobile-build/build.sh" ]; then
-            chmod +x gomobile-build/build.sh
-            (cd gomobile-build && ./build.sh)
-          else
-            (cd gomobile-build && go mod tidy && gomobile bind -v -target=android -androidapi=24 -o ../app/libs/golibs-full.aar dnstt soar vaydns)
-          fi
+          # Extraire tous les chemins de modules mobiles (vaydns, soar, dnstt, etc.) depuis gomobile-build/go.mod
+          SOAR_MOD=$(grep -E "soar" gomobile-build/go.mod | awk '{print $1}' | head -n 1)
+          VAYDNS_MOD=$(grep -E "vaydns" gomobile-build/go.mod | awk '{print $1}' | head -n 1)
+          echo "Modules: $DNSTT_MOD | $SOAR_MOD | $VAYDNS_MOD"
+
+          cd gomobile-build
+          go mod tidy
+          gomobile bind -v -target=android -androidapi=24 -o ../app/libs/golibs-full.aar $DNSTT_MOD $SOAR_MOD $VAYDNS_MOD
 
       - name: Setup OpenSSL
         run: ./gradlew setupOpenSsl
