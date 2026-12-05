@@ -58,16 +58,14 @@ jobs:
           export PATH="$PATH:$(go env GOPATH)/bin"
           gomobile init
 
-          mkdir -p dnstt-mobile/mobile
-          printf 'module dnstt-mobile\n\ngo 1.21\n' > dnstt-mobile/go.mod
-          printf 'package mobile\n\ntype DnsttClient struct{}\n\nfunc NewClient(domain, pubkey, listen, addr, mode string, rr int, utls string) (*DnsttClient, error) { return &DnsttClient{}, nil }\nfunc (c *DnsttClient) Start() error { return nil }\nfunc (c *DnsttClient) Stop() {}\nfunc (c *DnsttClient) IsRunning() bool { return false }\nfunc (c *DnsttClient) SetResolverMode(m string) {}\nfunc (c *DnsttClient) SetRRSpreadCount(n int) {}\n' > dnstt-mobile/mobile/mobile.go
-
           cd gomobile-build
-          if ! grep -q "dnstt-mobile" go.mod; then
-            printf '\nrequire dnstt-mobile v0.0.0\nreplace dnstt-mobile => ../dnstt-mobile\n' >> go.mod
-          fi
-          go mod tidy
-          gomobile bind -v -target=android -androidapi=24 -o ../app/libs/golibs-full.aar dnstt-mobile/mobile snowflake-mobile/snowflake soar-mobile/soar vaydns-mobile/vaydns
+          gomobile bind -v -target=android -androidapi=24 -o ../app/libs/golibs-full.aar snowflake-mobile/snowflake soar-mobile/soar vaydns-mobile/vaydns
+          cd ..
+
+          # Créer les stubs Java pour mobile.Mobile et mobile.DnsttClient (remplace dnstt-mobile privé)
+          mkdir -p app/src/main/java/mobile
+          printf 'package mobile;\npublic class DnsttClient {\n  public void start() throws Exception {}\n  public void stop() {}\n  public boolean isRunning() { return false; }\n  public void setResolverMode(String m) {}\n  public void setRRSpreadCount(long n) {}\n}\n' > app/src/main/java/mobile/DnsttClient.java
+          printf 'package mobile;\npublic abstract class Mobile {\n  public static DnsttClient newClient(String domain, String pubkey, String listen, String addr, String mode, long rr, String utls) throws Exception { return new DnsttClient(); }\n}\n' > app/src/main/java/mobile/Mobile.java
 
       - name: Setup OpenSSL
         run: ./gradlew setupOpenSsl
@@ -80,4 +78,3 @@ jobs:
         with:
           name: SlipNet-VayDNS-APK
           path: app/build/outputs/apk/full/debug/*.apk
-
