@@ -46,10 +46,10 @@ jobs:
       - name: Install cargo-ndk
         run: cargo install cargo-ndk --locked
 
-      - name: Setup Go & Build VayDNS AAR
+      - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.23'
+          go-version: '1.26'
 
       - name: Compile golibs-full.aar with VayDNS
         run: |
@@ -58,7 +58,7 @@ jobs:
           export PATH="$PATH:$(go env GOPATH)/bin"
           gomobile init
           
-          # Créer un stub minimal pour dnstt (sous-module privé) si absent
+          # Stub minimal pour dnstt-mobile (sous-module privé) si absent
           if [ ! -f "dnstt-mobile/go.mod" ]; then
             mkdir -p dnstt-mobile
             cat << 'EOF' > dnstt-mobile/go.mod
@@ -77,21 +77,14 @@ jobs:
           EOF
           fi
 
-          # Vérifier les scripts de build présents et compiler golibs-full.aar
-          ls -la
-          cat build.gradle* app/build.gradle* | grep -i "golibs" || true
-          
-          # Compiler tous les modules mobiles présents avec gomobile
-          PKGS=""
-          for dir in *-mobile; do
-            if [ -f "$dir/go.mod" ]; then
-              echo "Found Go mobile module: $dir"
-              (cd "$dir" && go mod tidy && go get golang.org/x/mobile/bind)
-            fi
-          done
-          
-          # Exécuter le script de build du projet s'il existe
-          find . -maxdepth 3 -name "*golib*" -o -name "*gomobile*"
+          # Compiler golibs-full.aar via gomobile-build
+          ls -la gomobile-build/
+          if [ -f "gomobile-build/build.sh" ]; then
+            chmod +x gomobile-build/build.sh
+            (cd gomobile-build && ./build.sh)
+          else
+            (cd gomobile-build && go mod tidy && gomobile bind -v -target=android -androidapi=24 -o ../app/libs/golibs-full.aar dnstt soar vaydns)
+          fi
 
       - name: Setup OpenSSL
         run: ./gradlew setupOpenSsl
