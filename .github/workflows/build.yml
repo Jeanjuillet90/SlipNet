@@ -50,7 +50,9 @@ jobs:
         run: ./gradlew setupOpenSsl
 
       - name: Build Lite Debug APK
-        run: ./gradlew assembleLiteDebug
+        run: |
+          cp app/libs/golibs.aar app/libs/golibs-lite.aar
+          ./gradlew assembleLiteDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
