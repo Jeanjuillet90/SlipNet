@@ -58,23 +58,13 @@ jobs:
           export PATH="$PATH:$(go env GOPATH)/bin"
           gomobile init
 
-          echo "=== Contenu de gomobile-build ==="
-          ls -la gomobile-build/
-          cat gomobile-build/go.mod || true
-          cat gomobile-build/*.go || true
-
-          # Vérifier le nom du module dnstt attendu par gomobile-build/go.mod
-          DNSTT_MOD=$(grep -E "dnstt" gomobile-build/go.mod | awk '{print $1}' | head -n 1)
-          [ -z "$DNSTT_MOD" ] && DNSTT_MOD="dnstt"
-          echo "Detected DNSTT module: $DNSTT_MOD"
-
-          if [ ! -f "dnstt-mobile/go.mod" ]; then
-            mkdir -p dnstt-mobile
-            cat << EOF > dnstt-mobile/go.mod
-          module $DNSTT_MOD
+          # Créer le stub dnstt-mobile/dnstt
+          mkdir -p dnstt-mobile/dnstt
+          cat << 'EOF' > dnstt-mobile/go.mod
+          module dnstt-mobile
           go 1.21
           EOF
-            cat << 'EOF' > dnstt-mobile/dnstt.go
+          cat << 'EOF' > dnstt-mobile/dnstt/dnstt.go
           package dnstt
           type DnsttClient struct{}
           func NewClient(domain, pubkey, listen, addr, mode string, rr int, utls string) (*DnsttClient, error) { return &DnsttClient{}, nil }
@@ -84,16 +74,23 @@ jobs:
           func (c *DnsttClient) SetResolverMode(m string) {}
           func (c *DnsttClient) SetRRSpreadCount(n int) {}
           EOF
-          fi
 
-          # Extraire tous les chemins de modules mobiles (vaydns, soar, dnstt, etc.) depuis gomobile-build/go.mod
-          SOAR_MOD=$(grep -E "soar" gomobile-build/go.mod | awk '{print $1}' | head -n 1)
-          VAYDNS_MOD=$(grep -E "vaydns" gomobile-build/go.mod | awk '{print $1}' | head -n 1)
-          echo "Modules: $DNSTT_MOD | $SOAR_MOD | $VAYDNS_MOD"
+          # Lister les fichiers .go dans vaydns-mobile et soar-mobile pour trouver le sous-package exact
+          find vaydns-mobile soar-mobile -name "*.go"
+
+          # Trouver le chemin exact du package contenant VaydnsClient et SoarClient
+          VAYDNS_PKG=$(grep -rl "VaydnsClient" vaydns-mobile | head -n 1 | xargs dirname)
+          SOAR_PKG=$(grep -rl "SoarClient" soar-mobile | head -n 1 | xargs dirname)
+          echo "Detected packages: $VAYDNS_PKG | $SOAR_PKG"
 
           cd gomobile-build
+          # Ajouter dnstt-mobile dans go.mod si absent
+          if ! grep -q "dnstt-mobile" go.mod; then
+            echo "require dnstt-mobile v0.0.0" >> go.mod
+            echo "replace dnstt-mobile => ../dnstt-mobile" >> go.mod
+          fi
           go mod tidy
-          gomobile bind -v -target=android -androidapi=24 -o ../app/libs/golibs-full.aar $DNSTT_MOD $SOAR_MOD $VAYDNS_MOD
+          gomobile bind -v -target=android -androidapi=24 -o ../app/libs/golibs-full.aar dnstt-mobile/dnstt "$SOAR_PKG" "$VAYDNS_PKG"
 
       - name: Setup OpenSSL
         run: ./gradlew setupOpenSsl
