@@ -53,8 +53,8 @@ jobs:
 
       - name: Compile golibs-full.aar with VayDNS
         run: |
-          go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20241105204810-85278b989779
-          go install golang.org/x/mobile/cmd/gobind@v0.0.0-20241105204810-85278b989779
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
           export PATH="$PATH:$(go env GOPATH)/bin"
           gomobile init
 
