@@ -59,7 +59,7 @@ jobs:
           gomobile init
 
           cd gomobile-build
-          gomobile bind -v -target=android -androidapi=24 -o ../app/libs/golibs-full.aar snowflake-mobile/snowflake soar-mobile/soar vaydns-mobile/vaydns
+          gomobile bind -v -ldflags="-checklinkname=0" -target=android -androidapi=24 -o ../app/libs/golibs-full.aar snowflake-mobile/snowflake soar-mobile/soar vaydns-mobile/vaydns
           cd ..
 
           # Créer les stubs Java pour mobile.Mobile et mobile.DnsttClient (remplace dnstt-mobile privé)
@@ -78,3 +78,4 @@ jobs:
         with:
           name: SlipNet-VayDNS-APK
           path: app/build/outputs/apk/full/debug/*.apk
+
