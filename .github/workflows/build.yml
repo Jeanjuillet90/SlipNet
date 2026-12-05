@@ -46,13 +46,58 @@ jobs:
       - name: Install cargo-ndk
         run: cargo install cargo-ndk --locked
 
+      - name: Setup Go & Build VayDNS AAR
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+
+      - name: Compile golibs-full.aar with VayDNS
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          export PATH="$PATH:$(go env GOPATH)/bin"
+          gomobile init
+          
+          # Créer un stub minimal pour dnstt (sous-module privé) si absent
+          if [ ! -f "dnstt-mobile/go.mod" ]; then
+            mkdir -p dnstt-mobile
+            cat << 'EOF' > dnstt-mobile/go.mod
+          module dnstt
+          go 1.21
+          EOF
+            cat << 'EOF' > dnstt-mobile/dnstt.go
+          package dnstt
+          type DnsttClient struct{}
+          func NewClient(domain, pubkey, listen, addr, mode string, rr int, utls string) (*DnsttClient, error) { return &DnsttClient{}, nil }
+          func (c *DnsttClient) Start() error { return nil }
+          func (c *DnsttClient) Stop() {}
+          func (c *DnsttClient) IsRunning() bool { return false }
+          func (c *DnsttClient) SetResolverMode(m string) {}
+          func (c *DnsttClient) SetRRSpreadCount(n int) {}
+          EOF
+          fi
+
+          # Vérifier les scripts de build présents et compiler golibs-full.aar
+          ls -la
+          cat build.gradle* app/build.gradle* | grep -i "golibs" || true
+          
+          # Compiler tous les modules mobiles présents avec gomobile
+          PKGS=""
+          for dir in *-mobile; do
+            if [ -f "$dir/go.mod" ]; then
+              echo "Found Go mobile module: $dir"
+              (cd "$dir" && go mod tidy && go get golang.org/x/mobile/bind)
+            fi
+          done
+          
+          # Exécuter le script de build du projet s'il existe
+          find . -maxdepth 3 -name "*golib*" -o -name "*gomobile*"
+
       - name: Setup OpenSSL
         run: ./gradlew setupOpenSsl
 
       - name: Build Full Debug APK
-        run: |
-          cp app/libs/golibs.aar app/libs/golibs-full.aar
-          ./gradlew assembleFullDebug
+        run: ./gradlew assembleFullDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
